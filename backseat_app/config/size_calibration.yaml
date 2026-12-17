@@ -1,0 +1,80 @@
+# Size-estimation calibration.
+meta:
+  source: PLACEHOLDER
+  hfov_deg: 90.0
+  baseline_m: 0.15
+  center_at_bottom: true
+  primary: CENTER
+cameras:
+  LEFT:
+    serial: 0625C2
+    lcm_channel: MANTA_LEFT
+    image_size:
+    - 2160
+    - 1440
+    K: &id001
+    - - 1080.0
+      - 0.0
+      - 1080.0
+    - - 0.0
+      - 1080.0
+      - 720.0
+    - - 0.0
+      - 0.0
+      - 1.0
+    dist:
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    R: &id002
+    - - 1.0
+      - 0.0
+      - 0.0
+    - - 0.0
+      - -1.0
+      - 0.0
+    - - 0.0
+      - 0.0
+      - 1.0
+    t:
+    - 0.075
+    - 0.043301
+    - 0.0
+  CENTER:
+    serial: 0625C3
+    lcm_channel: MANTA_CENTER
+    image_size:
+    - 2160
+    - 1440
+    K: *id001
+    dist:
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    R: *id002
+    t:
+    - 0.0
+    - -0.086603
+    - 0.0
+  RIGHT:
+    serial: 067ED4
+    lcm_channel: MANTA_RIGHT
+    image_size:
+    - 2160
+    - 1440
+    K: *id001
+    dist:
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    R: *id002
+    t:
+    - -0.075
+    - 0.043301
+    - 0.0

@@ -1,0 +1,40 @@
+.idea/
+*.egg-info/
+__pycache__
+scratch_pad.py
+*lcmlog*
+*.nc
+.python-version
+*.pyc
+*.java
+*.class
+*.jar
+build
+dist
+*.egg-info/
+*.bak
+*.save
+*.swp
+.venv/
+logs/
+sim_*
+*.pt
+# ...but sim_frontseat.py is a tracked bench tool, not a sim-data artifact.
+!tools/sim_frontseat.py
+transmission_data/
+output/
+docs/
+
+# Machine-specific dependency-bridge symlinks created at deploy time
+# (lrauv -> lrauv-backseat-helper checkout, mwt -> lcm_types/mwt). Anchored so the
+# tracked lcm_types/mwt is not ignored. See scripts/link_lrauv_deps.sh.
+/lrauv
+/mwt
+*.log
+bs_logs/
+cam_logs/
+detection_logs/
+dive_logs/
+/dive.csv
+# Mission report cards (report_card service output)
+/report_card/

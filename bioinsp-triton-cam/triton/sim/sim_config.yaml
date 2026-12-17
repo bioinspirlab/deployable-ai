@@ -1,0 +1,102 @@
+# Simulated midwater stereo camera — run from triton/:  python3 -m sim --help
+#   python3 -m sim render --frames 600 --out DIR    then    python3 -m sim replay DIR --loop
+
+rig_file: "../calibration/rig_used.json"   # relative to this file
+frame_rate: 10.0                           # Hz; also the scene time step (1 / frame_rate)
+seed: 1                                    # null = random each run
+
+# Rig cameras to render ('1' = K1/D1, '3' = K3/D3 in the rig file) and their LCM channels.
+# The channels below are the triton56 serials, so manta_republisher maps them to
+# MANTA_LEFT / MANTA_RIGHT unchanged. Do not run alongside the real camera driver.
+cameras:
+  - {name: SimLeft,  rig_camera: "1", channel: "UMANTA_0625C2"}
+  - {name: SimRight, rig_camera: "3", channel: "UMANTA_0625C3"}
+
+# Viewing volume: frustum slab in front of the rig. Objects are uniform in volume and the
+# slab is placed so their mean depth (distance along the optical axis) is range_mean_m.
+volume:
+  range_mean_m: 0.3
+  range_depth_m: 0.2      # slab thickness
+  margin: 0.1             # extra FOV fraction on each side (off-screen wrap-around zone)
+
+flow_mps: [0.0, 0.0, -0.05]   # water past the rig (vehicle moving forward at 5 cm/s)
+
+krill:
+  density_per_m3: 250     # long-run average density (schedule multiplier averages 1)
+  length_mean_mm: 20.0    # average body length
+  length_cv: 0.2          # length coefficient of variation (lognormal)
+  swim_speed_mps: 0.03
+  max_pitch_deg: 35
+  fade_s: 1.0             # newcomers fade in / leavers fade out over this time
+  # Real krill cut from Triton frames (python3 -m sim sprites FRAME.png ...), scaled and rotated
+  # to each krill's projected length/heading. Remove to use the procedural body below.
+  sprites: "sprites/krill_sprites.npz"   # relative to this file
+  # Procedural appearance (no sprites), matched to Triton56 Cam1 frames: translucent
+  # bluish-white bodies with a bright rim, an orange-pink spot behind the head, long antennae.
+  body_color: [0.62, 0.68, 0.95]
+  thorax_color: [0.95, 0.45, 0.40]
+  body_opacity: 0.45
+  rim_opacity: 0.85
+  thorax_opacity: 0.35
+  appendage_opacity: 0.5
+  # Systematic change of density over time:
+  #   constant | sine | square | ramp | triangle  (use period_s, amplitude in [0, 1])
+  #   steps (use steps: [multipliers], step_s)
+  schedule:
+    type: sine
+    period_s: 120
+    amplitude: 0.75
+    steps: [0.25, 0.5, 1.0, 1.5, 1.75]
+    step_s: 30
+
+particles:                # marine snow specks in the viewing volume (not counted as krill)
+  density_per_m3: 40000
+  size_mean_mm: 0.4
+  size_cv: 0.6
+  sink_speed_mps: 0.002
+  color: [0.80, 0.78, 0.65]
+  opacity: 0.8
+
+bokeh:                    # particles just outside the dome: out-of-focus yellowish discs
+  density_per_m3: 25000
+  z_range_m: [0.05, 0.15]
+  size_mean_mm: 0.5
+  size_cv: 0.6
+  sink_speed_mps: 0.002
+  color: [0.80, 0.70, 0.38]
+  opacity: 0.3
+
+truth:
+  large_length_px: 150    # krill_visible_large: apparent length >= this (full-res px)
+
+optics:
+  focus_distance_m: 0.3
+  aperture_mm: 2.0        # entrance pupil diameter; sets defocus blur away from focus
+  vignetting: 0.35
+
+lighting:
+  exposure: 0.9           # radiance of a white object at reference_range_m on axis
+  reference_range_m: 0.3
+  beam_power: 2.0         # cos^n falloff off the optical axis
+  max_gain: 1.6           # cap on near-object brightness (lights are beside the cameras)
+
+water:
+  # Backscatter background measured on a Triton56 Cam1 frame (linear RGB, camera gamma 0.8
+  # removed): centre colour and relative level vs normalized image radius, vignetting included.
+  center_color: [0.100, 0.154, 0.225]
+  radial_profile: [[0.0, 1.0], [0.15, 0.89], [0.25, 0.73], [0.35, 0.58], [0.45, 0.44],
+                   [0.55, 0.32], [0.65, 0.28], [0.80, 0.18], [1.20, 0.10]]
+  attenuation_per_m: 0.15
+
+sensor:
+  gamma: 0.8              # matches camera_config.yaml
+  read_noise_dn: 1.5
+  shot_noise: 0.004
+  black_level_dn: 2.0
+
+lcm:
+  url: "udpm://239.255.76.67:7667?ttl=0"
+  # bayer: raw BayerRG8 as image_t PIXEL_FORMAT_BAYER_RGGB (the sensor format)
+  # mjpeg: debayered + JPEG, what lcm_publisher sends with publish_mjpeg: true
+  format: bayer
+  mjpeg_quality: 95

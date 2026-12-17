@@ -1,0 +1,29 @@
+#############################################################################
+# Copyright (c) 2002-2021 MBARI
+# Monterey Bay Aquarium Research Institute, all rights reserved.
+#############################################################################
+[Unit]
+Description=LRAUV adaptive backseat application
+Wants=network-online.target
+After=network.target network-online.target
+After=multi-user.target
+# Only one backseat at a time — starting this stops the original frame-counts app.
+Conflicts=LrauvBackseat.service
+
+[Service]
+WorkingDirectory=/home/dsbi/software/triton-deployable-ai
+User=dsbi
+Group=dsbi
+
+Type=simple
+Restart=on-failure
+RestartSec=3
+
+# Vehicle LCM bus
+Environment="LCM_DEFAULT_URL=udpm://239.255.76.67:7667?ttl=1"
+
+ExecStartPre=/bin/sleep 30
+ExecStart=/home/dsbi/software/triton-deployable-ai/scripts/start_app.sh
+
+[Install]
+WantedBy=multi-user.target

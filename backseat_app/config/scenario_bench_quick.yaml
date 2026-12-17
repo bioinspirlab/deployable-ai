@@ -1,0 +1,24 @@
+# Quick BENCH scenario for tools/sim_detection_scenario.py
+#
+#   .venv/bin/python tools/sim_detection_scenario.py \
+#       -c backseat_app/config/app_cfg.yaml \
+#       --strategy <adaptive_yoyo|circle_hotspot|transect> \
+#       --scenario backseat_app/config/scenario_bench_quick.yaml --once
+#
+# SHORT durations for a fast bench check (do the LCM messages flow, does the
+# backseat react when a sim_frontseat depth source is running). This file is
+# BUS-AGNOSTIC — the player reads the LCM bus + channel names from app_cfg, not
+# from here — so it runs UNCHANGED on the vehicle. BUT the short steps are only
+# right for the bench: in water, one yo-yo profile takes minutes, so
+# circle_hotspot / transect need the longer built-in default timeline
+# (baseline 120s -> target_acquired 600s -> fading 120s -> lost 120s, which you
+# get by omitting --scenario) to complete enough profiles to actually engage.
+# Use this file on the vehicle only for a quick "messages + elevator" sanity
+# check, not to exercise the circle/transect state machines.
+#
+# Step keys: name, duration_s, and either `signal` (applied to every
+# target_priorities class) or explicit `counts: {class: n}`; plus `brief` and
+# `expected` (a string, or a per-strategy map keyed by strategy name).
+- {name: baseline,        duration_s: 6,  signal: 0,  brief: "no target detections",               expected: "nominal yoyo, no circle"}
+- {name: target_acquired, duration_s: 15, signal: 40, brief: "high siphonophore signal ~40/frame",  expected: "engage circle / hold near peak depth"}
+- {name: target_lost,     duration_s: 6,  signal: 0,  brief: "detections dropped to zero",          expected: "return to transit / resume yoyo"}

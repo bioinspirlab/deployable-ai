@@ -1,0 +1,7 @@
+package mwt;
+
+struct class_count_t
+{
+    string   class_name;
+    int32_t  count;
+}

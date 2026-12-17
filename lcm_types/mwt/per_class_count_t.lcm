@@ -1,0 +1,9 @@
+package mwt;
+
+struct per_class_count_t
+{
+    int64_t   timestamp;
+    float     inference_hz; 
+    int32_t   num_classes;
+    class_count_t class_counts[num_classes];
+}

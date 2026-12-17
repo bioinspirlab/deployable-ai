@@ -1,0 +1,39 @@
+# requirements.txt
+# Python requirements for VmbPy Multi-Camera Driver
+
+# Core dependencies
+numpy>=1.21.0
+opencv-python>=4.5.0
+PyYAML>=6.0
+
+# VmbPy - Allied Vision camera API
+# Note: VmbPy needs to be installed separately from Allied Vision
+# Download from: https://www.alliedvision.com/en/products/software.html
+# Install with: pip install VmbPy-[version]-py3-none-any.whl
+
+# Optional dependencies for enhanced functionality
+# matplotlib>=3.5.0  # For plotting and analysis
+# pillow>=8.0.0      # For additional image formats
+# h5py>=3.0.0        # For HDF5 data storage
+
+# Development dependencies (optional)
+# pytest>=6.0.0      # For testing
+# black>=21.0.0      # For code formatting
+# flake8>=3.9.0      # For linting
+
+# Installation Instructions:
+# 1. Install VmbPy from Allied Vision website
+# 2. pip install -r requirements.txt
+# 3. Ensure camera drivers are properly installed
+# 4. Test with: python single_camera_test.py
+
+# System Requirements:
+# - Python 3.7+
+# - Allied Vision VmbC library installed
+# - Camera drivers installed and working
+# - Sufficient USB bandwidth for multiple cameras (USB 3.0+ recommended)
+
+# For Jetson Orin AGX specific setup:
+# - Ensure JetPack is properly installed
+# - May need to compile OpenCV with CUDA support for best performance
+# - Consider using GStreamer backend for video display on embedded systems

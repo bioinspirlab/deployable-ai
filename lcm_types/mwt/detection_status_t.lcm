@@ -1,0 +1,9 @@
+package mwt;
+
+struct detection_status_t
+{
+    int64_t   timestamp;
+    int32_t   frame_count;
+    int32_t   num_classes;
+    class_count_t class_counts[num_classes];
+}

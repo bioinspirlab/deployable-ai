@@ -1,0 +1,304 @@
+#############################################################################
+# Copyright (c) 2002-2024 MBARI
+# Monterey Bay Aquarium Research Institute, all rights reserved.
+#############################################################################
+
+# * LCM configuration * #
+# Changed url to match TRITON
+lcm_url: 'udpm://239.255.76.67:7667?ttl=1'
+# log_channel_regex : '(tethys_slate|tethys_syslog|tethys_data_request|bsd_command|BackseatComponent).*'
+# null = the Supervisor does NOT start its own lcm-logger; the submodule camera's
+# bioinsp-triton-cam/triton/lcm_logger.sh is the single LCM logger on the Triton payload.
+lcm_log_channel_regex: null
+
+# * LRAUV LCM channels * #
+lcm_bsd_command_channel: 'bsd_command'
+lcm_per_class_count_channel: 'PER_CLASS_COUNT'  # detection counts from triton-detection / virtual_sensor
+lcm_detection_list_channel: 'DETECTION_LIST'    # per-detection class/conf/box per inferred frame (detection_node)
+lcm_target_classes_channel: 'TARGET_CLASSES'    # mission target classes, backseat -> detection_node (LM_AvgRois)
+lcm_data_request_channel: 'tethys_data_request'
+lcm_heartbeat_channel: 'tethys_heartbeat'
+lcm_data_pub_channel: 'tethys_slate'
+lcm_syslog_channel: 'tethys_syslog'
+
+# * LRAUV LCM data request configuration * #
+lrauv_data_timout: 60.0  
+lrauv_data:  # request these variables from the frontseat
+  - 'depth'
+  - 'latitude'
+  - 'longitude'
+
+# * Supervisor configuration * #
+app_name: 'backseat_app'  # set to your app name
+designated_host: 'triton-cam' # must match the backseat computer hostname for shutdown sequence to be issued
+publish_heartbeat: ON
+rsync_target: 'lrauv:/mnt/mmc/Backseat' # attempt to sync logs to the following target at shutdown
+shutdown_cmd: 'sudo shutdown -P now' # system shutdown command (only issued when designated_host == hostname)
+# Data rate monitoring configuration
+data_dir: ''
+min_data_rate_mbps: 0
+data_rate_err_priority: 'FAULT'
+rate_check_mins: 10
+
+# * User-defined configuration * #
+detection_source: 'triton'  # 'virtual', 'triton'
+active_strategy: 'adaptive_yoyo' # 'adaptive_yoyo', 'circle_hotspot', 'hockey_stop', 'expanding_donut'
+publish_rate_hz: 1.0
+# Backseat strategy state -> syslog (IMPORTANT, relayed to shore). Every state
+# transition is sent; a heartbeat is sent at most every N seconds so shore sees
+# progress even when nothing changes. 0/null = heartbeat off (the AUV surfaces
+# ~hourly, so keep this coarse).
+state_syslog_interval_s: 600.0
+# Per-dive CSV: each backseat start writes <dir>/dive_<UTC start>.csv (ticks, target
+# detections, triggers/state changes) and points <link> at it. Plot: tools/plot_dive_csv.py.
+# The virtual sensor publishes no DETECTION_LIST, so virtual runs log ticks and events only.
+dive_log:
+  enabled: true
+  dir: ''          # '' -> <repo>/dive_logs
+  link: ''         # '' -> <repo>/dive.csv (relative symlink to the newest file)
+  # Slate names verified in a Triton .nc4 log (RudderServo / ElevatorServo). The CSV
+  # converts by the slate unit string: rad -> deg, deg as received (same unit as
+  # rudder_cmd), an unknown unit raw (see the 'unit' event rows).
+  extra_vars: {rudder_angle: 'platform_rudder_angle', elevator_angle: 'platform_elevator_angle'}
+# Mission report card (scripts/report_card.service, its own process; the backseat
+# does not read this block). It renders <dir>/<dive stem>.png/.txt from the CSV at
+# dive_log.link: every interval_s if the CSV grew, 60 s after each triggered behaviour,
+# once per surfacing (depth < surface_depth_m for 30 s), and FINAL when the service stops.
+# <dir>/latest.png/.txt = the last dive deeper than 10 m (not a surface session).
+report_card:
+  enabled: true
+  dir: ''               # '' -> <repo>/report_card
+  interval_s: 600       # s between cards while the CSV grows
+  surface_depth_m: 2.0  # m; shallower than this (after > 10 m) = surfaced
+  timeout_s: 120        # s; a render that takes longer is killed
+target_priorities:
+  # These names must match the model's class names exactly (see detection.status_class_names).
+  # The backseat strategy and _.planktivore_LM_AvgRois (status_target_class: null)
+  # both sum these classes. A mission _.bs_target_species mask replaces the list for
+  # both once the backseat latches it (the detector uses this list until then).
+  # The strategy SUMS the counts of these classes, so the inner and outer filter
+  # form one Batho signal. Plain 'Bathochordaeus' is not a target.
+  # Batho filters + Praya dubia (other triton_v4 targets commented out below)
+  - Bathochordaeus inner filter
+  - Bathochordaeus outer filter
+  - Praya dubia
+#  - Prayiid
+#  - Nanomia
+#  - Physonectae
+#  - Calycophoran
+#  - krill
+#  - Medusae
+#  - Cydippid
+#  - Lobate cteno
+#  - Cestid
+#  - Beroid
+#  - Oikopleura
+#  - Salp
+#  - Chaetognatha
+#  - Pteropoda
+#  - fish
+#  - shrimp
+detection:
+  # The triton_v4 class names (20). Unset -> the model's own class names.
+  status_class_names:
+    - 'Bathochordaeus'
+    - 'Bathochordaeus inner filter'
+    - 'Bathochordaeus outer filter'
+    - 'Beroid'
+    - 'Calycophoran'
+    - 'Cestid'
+    - 'Chaetognatha'
+    - 'Cydippid'
+    - 'Lobate cteno'
+    - 'Medusae'
+    - 'Nanomia'
+    - 'Oikopleura'
+    - 'Physonectae'
+    - 'Praya dubia'
+    - 'Prayiid'
+    - 'Pteropoda'
+    - 'Salp'
+    - 'fish'
+    - 'krill'
+    - 'shrimp'
+  weights: 'weights/triton_v4/triton_v4.pt'
+  cam_channel: 'MANTA_CENTER'   # 05D94F on the bench (05A427/MANTA_LEFT does not stream); also the deployed detector's channel
+  conf: 0.30   # the triton_v4 model card operating point
+  # Per-class conf floor, applied after the model's conf. The detector drops these boxes
+  # from the counts, DETECTION_LIST and the boxed video. Same-class duplicates (IoU >= 0.5)
+  # are merged first. The triton_v4 model card sets the Batho trigger at conf >= 0.85;
+  # lowered to 0.75 on 2026-12-03 for more Batho detections (best-F1 for Batho-any is 0.60).
+  class_conf:
+    Bathochordaeus inner filter: 0.75
+    Bathochordaeus outer filter: 0.75
+  imgsz: 960
+  publish_status: true   # _.planktivore_LM_AvgRois / _FrameCount on the slate (set false to disable).
+  # 1 s matches the June 2026 frontseat missions. One detection reads ~1 count/s for ~1 s.
+  status_interval_s: 1.0
+  # Which classes' detection rates get SUMMED into _.planktivore_LM_AvgRois on the slate.
+  # A mission _.bs_target_species mask overrides this once the backseat latches it.
+  #   null            -> aggregate the top-level target_priorities (slate plot tracks
+  #                      what the strategy reacts to)
+  #   'Praya dubia'   -> a single class
+  #   [list]          -> sum those classes (same dash syntax as target_priorities)
+  status_target_class: null
+  # Boxed-video output: .mp4 clips of every inferred frame with detection boxes (targets in
+  # orange) and the current _.planktivore_LM_AvgRois value. Costs CPU and disk.
+  # Clips start on wall-clock boundaries ({prefix}_detections_<UTC start>.mp4) and each is
+  # finalized when the next starts, so a hard kill / power loss loses only the clip in progress.
+  annotate_video: true
+  annotate_video_dir: null    # null -> {deployment.base_path}/{deployment.prefix}_detections/
+  annotate_clip_s: 60         # clip length; 0 / null = one file for the whole run
+  annotate_fps: 5.0
+
+# * Camera deployment — SINGLE source of truth for the deployment name + output root.
+#   run_sensors.sh feeds these to the camera (main.py --deployment-prefix / --base-path) AND
+#   points lcm_logger.sh --config at THIS file, so the camera images/video AND the LCM logs
+#   all land under {base_path}/{prefix}_*  (lcm_logger reads deployment.prefix/base_path). *
+deployment:
+  prefix: 'Triton62'                  # deployment / vehicle name
+  base_path: '/mnt/nvmeData/TritonCam' # output root for images, video, and LCM logs
+  lcm_split_gb: 20                     # rotate the LCM log every N GB (-> lcm_logger --max-size-gb); unset = 20 GB default
+
+# * Camera capture knobs (bioinsp-triton-cam submodule) — applied as CLI flags by
+#   run_sensors.sh / run_backseat_bioinsp.sh. Field-tunable, so the deployment edits only THIS
+#   file. Unset keys fall back to the camera's own camera_config.yaml. (The serial ->
+#   MANTA_LEFT/CENTER/RIGHT mapping is per-vehicle and stays in the submodule config.) *
+camera:
+  frame_rate: 5.0        # --frame-rate (FPS); ignored by the camera in trigger mode, try to match it to trigger for accurate fps measurments 
+  profile: 'deployment'      # --profile: 'deployment' = hardware trigger (vehicle), 'testing' = free-run (bench)
+  video_streaming: true   # record video to disk; set false to disable (e.g. save space on the bench)
+
+# * Deployment *
+ptvr_app_cmd: '/home/dsbi/software/triton-deployable-ai/scripts/run_sensors.sh &'
+# ptvr_app_cmd: ''
+
+camera_serial_control: true   # true on the vehicle: open /dev/ttyTHS0, set framerate/flash, boost+trigger enable
+triton_serial_port: '/dev/ttyTHS0'
+triton_framerate: 5
+triton_flash_duration: 500
+
+# detection health monitoring (always active; uses DETECTION_STATUS)
+detection_status_channel: 'DETECTION_STATUS'
+detection_syslog_every_n_frames: 3600   
+detection_stall_timeout: 6000.0          # FAULT if no frames for this many seconds
+
+# case env safety 
+env_monitoring: false
+ptvr_env_timeout: 300.0
+ptvr_max_humidity: 60.0
+ptvr_max_press: 110.0
+
+# sensor log-rate watchdog
+log_rate_monitoring: false
+ptvr_log_path: '/mnt/nvmeData'
+ptvr_min_log_rate: 10          # bytes/s; FAULT if the log stops growing
+ptvr_log_timeout: 300.0
+
+circle_hotspot:
+  min_depth_limit: 20.0          
+  max_depth_limit: 80.0          
+  pitch_angle: 15.0              
+  speed: 0.65                     
+  signal_threshold: 1.0         # per-profile peak count to call a profile "high signal"
+  thresh_high_signal_counts: 1   # consecutive high-signal profiles -> enter yoyo-circle
+  thresh_low_signal_counts: 1    # consecutive low-signal profiles  -> back to transit
+  turn_hysteresis_m: 3.0          # depth reversal that ends a profile; the frontseat
+                                  # often turns before reaching max_depth_limit
+  rudder_yoyo_circle: 10.0        
+  max_circle_minutes: 20.0        # forced exit to transit after this long (0/null = signal-only exit)
+  # valid_leg_deep_thresh: 30.0
+  # --- circle band narrowing  ---
+  half_thickness: 5.0            # circle yoyo band = peakDepth +/- this (m). null -> no narrowing
+  circle_shallow_limit: 2.0      # clamp: circle band top never shallower than this (m). null -> no clamp
+  circle_deep_limit: null        # clamp: circle band bottom never deeper than this (m). null -> no clamp
+  num_profiles_avg_peak_depth: 1 
+  # --- signal smoothing  ---
+  smoothing_method: median_ma   # median_ma | ema | none
+                                # (backseat_app/sampling_strategies/signal_filter.py)
+  median_window_samples: 5       
+  ma_window_seconds: 8.0        
+  sampling_rate_hz: 1.0          
+
+hockey_stop:
+  min_depth_limit: 20.0
+  max_depth_limit: 100.0
+  pitch_angle: 15.0
+  hockey_stop_duration_sec: 15.0
+  hockey_stop_speed: -1.0
+  hockey_stop_rudder: 13.0        # under the frontseat's 14 deg rudder limit
+  leg_rudder_angle: 13.0          # under the frontseat's 14 deg rudder limit
+  leg_speed: 1.0
+  leg_timeout_no_detection_sec: 30.0
+  # Detection trigger
+  detection_threshold: 1
+  detection_max_gap_sec: 30.0    # length of the TRAILING detection window: the trigger
+                                 # is detection_threshold counts inside this many seconds,
+                                 # and the count falls again as samples age out.
+  # Post-detection leg: 'straight' | 'circle' | 'spiral' | 'stop' (frontseat sends 0/1/2/3)
+  post_detection_pattern: circle
+  spiral_end_rudder: 5.0
+  spiral_growth_minutes: 5.0     # spiral rudder decay window (leg_rudder -> spiral_end)
+  max_leg_minutes: 0.0           # hard cap on the leg for all patterns; 0/null = no cap
+  transit_speed: 0.65            # transect speed (m/s), sent on every TRANSECT tick (0.65: low-battery tests)
+  # 'stop' pattern only (frontseat id 3)
+  stop_brake_sec: 10.0           # reverse thrust (hockey_stop_speed, rudder 0) for this long
+  stop_hold_sec: 20.0            # then speed 0 at the detection depth for this long
+  rearm_holdoff_sec: 60.0        # after the resume, ignore detections for this long
+  arm_delay_sec: 5.0             # all patterns: ignore detections for this long after the
+                                 # first update and after each return to TRANSECT, so the
+                                 # transect pre-sets LegDepth and the stop rudder first
+  trigger_depth_margin_m: 3.0    # ignore detections shallower than min_depth_limit minus this
+                                 # (surface and comms ascents)
+
+expanding_donut:
+  min_depth_limit: 20.0
+  max_depth_limit: 100.0
+  pitch_angle: 15.0
+  speed: 1.0
+  signal_threshold: 10.0         # per-profile peak count to call a profile "high signal"
+  thresh_high_signal_counts: 1   # consecutive high-signal profiles -> start the spiral
+  thresh_low_signal_counts: 1    # consecutive low-signal profiles  -> back to transit
+  turn_hysteresis_m: 3.0          # depth reversal that ends a profile; the frontseat
+                                  # often turns before reaching max_depth_limit
+  rudder_start: 15.0             
+  rudder_end: 3.0                
+  spiral_growth_minutes: 45.0
+  rudder_zero_turn_deg: 4.7       # no-turn rudder in R ~ 1/(rudder - this)
+  max_spiral_minutes: 60.0
+  trigger: detection              # profile | detection (hockey stop, then spiral)
+  detection_threshold: 1          # counts inside the trailing window
+  detection_max_gap_sec: 30.0     # trailing window length (s)
+  hockey_stop_duration_sec: 15.0
+  hockey_stop_speed: -1.0
+  hockey_stop_rudder: 13.0        # under the frontseat's 14 deg rudder limit (15 faulted, 2026-12-01)
+  rearm_holdoff_sec: 120.0        # no re-trigger this long after a spiral ends
+  # --- yoyo band narrowing while spiraling ---
+  half_thickness: 5.0            # spiral yoyo band = peakDepth +/- this (m). null -> no narrowing
+  circle_shallow_limit: 2.0      # clamp: band top never shallower than this (m). null -> no clamp
+  circle_deep_limit: null        # clamp: band bottom never deeper than this (m). null -> no clamp
+  num_profiles_avg_peak_depth: 1
+  # --- signal smoothing ---
+  smoothing_method: median_ma   # median_ma | ema | none
+                                # (backseat_app/sampling_strategies/signal_filter.py)
+  median_window_samples: 1
+  ma_window_seconds: 2.0
+  sampling_rate_hz: 1.0
+
+adaptive_yoyo:
+  peak_fraction: 0.5            # fallback off-peak fraction
+  peak_fraction_descent: 0.5    # diving: flip to ascent when smoothed signal < this x peak
+  peak_fraction_ascent: 0.5     # climbing: flip to descent when smoothed signal < this x peak
+  min_peak_threshold: 0.5       # noise floor (counts): bio edge only engages once peak exceeds this
+  min_depth_limit: 20.0         
+  max_depth_limit: 250.0        
+  pitch_angle: 15.0
+  #--- signal smoothing ---
+  smoothing_method: median_ma   # median_ma | ema | none
+                                # (backseat_app/sampling_strategies/signal_filter.py)
+  median_window_samples: 1
+  ma_window_seconds: 1.0
+  sampling_rate_hz: 1.0
+
+virtual_sensor:
+  model: 'encounter'

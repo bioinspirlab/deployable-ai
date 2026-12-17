@@ -1,0 +1,342 @@
+# Multi-Camera Configuration with FIXED Clean Exit Support
+# Enhanced for coordinated shutdown and proper threading cleanup
+
+# =============================================================================
+# PROFILE SELECTION - Change this one line to switch modes
+# =============================================================================
+active_profile: "testing"  # Options: deployment (hardware trigger), testing (free-run)
+
+# =============================================================================
+# DEPLOYMENT CONFIGURATION (Optional - for unified naming)
+# =============================================================================
+deployment:
+  prefix: "Triton_56"                        # Deployment/vehicle prefix
+  base_path: "/mnt/nvmeData/TritonCam"     # Base path for all outputs
+  image_subdir: "images"                    # Subdirectory for images
+  video_subdir: "recordings"                # Subdirectory for videos
+  archive_subdir: "archives"                # Subdirectory for archives
+
+# If deployment section is used, the following paths are auto-generated:
+# - Images: {base_path}/{prefix}_{image_subdir}/{prefix}_{camera_display_name}/
+#   Example: /mnt/nvmeData/TritonCam/TritonTEST_images/TritonTEST_Cam1_05D94F/
+# - Videos: {base_path}/{prefix}_{video_subdir}/{prefix}_*.mp4
+#   Example: /mnt/nvmeData/TritonCam/TritonTEST_recordings/TritonTEST_Cam1_05D94F_*.mp4
+# - Archives: {base_path}/{archive_subdir}/
+#   Example: /mnt/nvmeData/TritonCam/archives/
+
+# =============================================================================
+# SYSTEM SETTINGS (Enhanced for clean exit)
+# =============================================================================
+system:
+  log_level: "ERROR"
+  max_cameras: 3
+  startup_delay: 2.0
+  performance_monitoring: false
+  stats_interval: 5.0
+  # NEW: Clean exit settings
+  shutdown_timeout: 10.0        # Maximum time to wait for clean shutdown
+  graceful_exit_enabled: true   # Enable coordinated shutdown
+  signal_handling: "unified"    # Use unified signal handling
+
+# =============================================================================
+# CAMERA DISCOVERY AND INDIVIDUAL SETTINGS
+# =============================================================================
+cameras:
+  camera_ids: []  # Empty = auto-detect all cameras
+  
+  # Individual camera profiles (optional)
+  individual_profiles:
+    # Example: Different profile for each camera
+    # "Cam1_05D94F": "high_speed"    # Left camera uses high_speed profile
+    # "Cam2_060719": "balanced"      # Center camera uses balanced profile  
+    # "Cam3_06071A": "max_quality"   # Right camera uses max_quality profile
+    
+  # Individual camera overrides (optional)
+  individual_overrides:
+    # Example: Fine-tune individual cameras
+    # "Cam1_05D94F":  # Left camera
+    #   exposure_time: 12000
+    #   gain: 1.0
+    # "Cam2_060719":  # Center camera
+    #   exposure_time: 15000
+    #   gain: 0.5
+    # "Cam3_06071A":  # Right camera  
+    #   exposure_time: 18000
+    #   gain: 0.0
+
+# =============================================================================
+# PROFILES - Complete settings for each mode
+# =============================================================================
+profiles:
+  # testing: free-run (no hardware trigger) — bench default.
+  testing:
+    global_settings:
+      pixel_format: "auto_bayer"
+      width: 2160
+      height: 1440
+      offsetX: 352
+      offsetY: 704
+      exposure_mode: "Timed"
+      exposure_time: 1000
+      gain: 18.0
+      gamma: 0.8
+      frame_rate: 10.0
+      buffer_count: 4
+      acquisition_mode: "Continuous"
+      trigger_mode: "Off"
+      trigger_source: "Line0"
+      trigger_selector: "FrameStart"
+      trigger_activation: "RisingEdge"
+      trigger_delay: 0.0
+
+    performance_mode:
+      high_speed: true
+      display_decimation: 1
+      save_decimation: 1
+    threading:
+      display_workers: 2
+      save_workers: 2
+      max_display_queue: 1
+      max_save_queue: 10
+      shutdown_timeout: 5.0
+      thread_join_timeout: 2.0
+    image_saving:
+      enabled: false  # Disabled for clean exit testing
+      # base_directory: auto-generated from deployment config
+
+  # deployment: identical to `testing` but with the hardware trigger enabled (trigger_mode On);
+  # exposure stays Timed. Select via app_cfg.yaml `camera.profile: deployment` (-> --profile)
+  # to switch trigger <-> non-trigger without editing this file.
+  deployment:
+    global_settings:
+      pixel_format: "auto_bayer"
+      width: 2160
+      height: 1440
+      offsetX: 352
+      offsetY: 704
+      exposure_mode: "Timed"
+      exposure_time: 1000
+      gain: 18.0
+      gamma: 0.8
+      frame_rate: 10.0
+      buffer_count: 4
+      acquisition_mode: "Continuous"
+      trigger_mode: "On"
+      trigger_source: "Line0"
+      trigger_selector: "FrameStart"
+      trigger_activation: "RisingEdge"
+      trigger_delay: 0.0
+
+    performance_mode:
+      high_speed: true
+      display_decimation: 1
+      save_decimation: 1
+    threading:
+      display_workers: 2
+      save_workers: 2
+      max_display_queue: 1
+      max_save_queue: 10
+      shutdown_timeout: 5.0
+      thread_join_timeout: 2.0
+    image_saving:
+      enabled: false
+
+
+# =============================================================================
+# COMMON SETTINGS (applied to all profiles)
+# =============================================================================
+streaming:
+  timeout_ms: 5000
+  allocation_mode: "AnnounceFrame"
+  queue_size: 8
+
+image_saving:
+  save_raw_images: false
+  save_format: "jpeg"
+  save_interval: 1
+  async_saving: true
+  # subfolder_names: auto-generated from deployment config + camera display names
+  timestamp_format: "%Y%m%dT%H%M%SZ"
+  include_frame_number: true
+  include_camera_id: true
+
+performance:
+  memory_optimization: true
+  cpu_monitoring: true
+  # NEW: Clean exit performance settings
+  graceful_cleanup: true
+  thread_cleanup_timeout: 3.0
+
+# =============================================================================
+# TRIGGER SETTINGS (optional global overrides)
+# =============================================================================
+trigger:
+  # Global trigger settings that override profile settings if specified
+  # Leave empty to use profile-specific trigger settings
+
+# =============================================================================
+# LCM PUBLISHING CONFIGURATION
+# =============================================================================
+lcm_publishing:
+  enabled: true  # Enable/disable LCM publishing
+  cameras: "all"  # Which cameras to publish: "all", "none", [0, 1], etc.
+  
+  # Publishing options
+  publish_raw: false      # Publish raw Bayer data
+  publish_debayered: true # Publish debayered RGB/BGR data
+  decimation: 1          # Publish every Nth frame (1 = all frames)
+  
+  # Performance settings
+  queue_size: 10         # Per-camera publish queue size
+
+  # MJPEG compression — set true to compress frames as JPEG before publishing.
+  # Reduces LCM log size ~10-20x. manta_republisher already handles PIXEL_FORMAT_MJPEG.
+  publish_mjpeg: true
+  mjpeg_quality: 95      # JPEG quality 1-100 (90 = high quality, ~10x compression)
+
+  # Channel naming (automatic)
+  # Channels will be: MANTA_{last 6 chars of camera ID}
+  # Example: MANTA_05D94F, MANTA_060719, etc.
+
+# =============================================================================
+# ENHANCED VIDEO STREAMING CONFIGURATION - FIXED for Clean Exit
+# =============================================================================
+video_streaming:
+  enabled: true
+  
+  # Video encoding settings
+  codec: "h265"  # h264 or h265
+  hardware_preset: "fast"  # Options: "disable", "ultrafast", "fast", "medium", "slow"
+  bitrate: 100000000  # 100 Mbps
+  gop_size: 30
+  
+  # Hardware acceleration settings
+  use_nvmm: true  # Use NVMM memory for hardware acceleration
+  force_software: false  # Set to true to force software encoding
+  
+  # File recording
+  record_to_file: true
+  file_format: "mp4"
+  # file_location: auto-generated from deployment config
+  # file_prefix: auto-generated from deployment config
+  
+  # File segmentation settings (CRITICAL for preventing corruption)
+  segment_enabled: true  # Enable automatic file segmentation
+  segment_size_mb: 30000    # Create new file every 50MB
+  segment_duration_sec: 300  # Or every 5 minutes (whichever comes first)
+  
+  # RTSP streaming
+  rtsp_enabled: false  # ← Enable RTSP streaming
+  rtsp_port_base: 8554  # Starting port number
+  rtsp_path_prefix: "/camera"  # URL path prefix
+  
+  # Overlay settings (DISABLED for simplicity and clean exit)
+  show_overlay: false  # Disabled to avoid pipeline complexity
+  overlay_on_recording: false
+  overlay_rtsp_only: false
+  
+  # Performance tuning
+  num_buffers: 10
+  max_queue_size: 5
+  
+  # Camera selection
+  cameras: "all"  # Which cameras to stream
+  
+  # ENHANCED: Clean exit settings for video streaming
+  cleanup_settings:
+    validate_files_on_shutdown: true
+    attempt_file_repair: true
+    cleanup_empty_files: true
+    eos_timeout: 3.0              # Time to wait for EOS processing
+    pipeline_stop_timeout: 5.0    # Time to wait for pipeline shutdown
+    graceful_shutdown: true       # Enable graceful shutdown sequence
+    external_shutdown_control: true  # Allow external shutdown coordination
+
+# =============================================================================
+# CLEAN EXIT CONFIGURATION SECTION
+# =============================================================================
+clean_exit:
+  enabled: true
+  
+  # Shutdown coordination
+  unified_signal_handling: true    # Use single signal handler
+  shutdown_sequence_timeout: 30.0  # Maximum time for complete shutdown
+  component_stop_timeout: 5.0      # Time per component to stop
+  
+  # Component shutdown order (1 = first to stop, 5 = last to stop)
+  shutdown_order:
+    streaming_manager: 1
+    video_streamer: 2
+    image_saver: 3
+    camera_manager: 4
+    config_manager: 5
+  
+  # Error handling during shutdown
+  continue_on_errors: true         # Continue shutdown even if components fail
+  log_shutdown_progress: true      # Log each step of shutdown
+  force_exit_timeout: 45.0        # Force exit if clean shutdown fails
+  
+  # Threading cleanup
+  thread_cleanup:
+    join_timeout: 2.0              # Time to wait for threads to join
+    daemon_thread_handling: "ignore"  # How to handle daemon threads
+    executor_shutdown_wait: true   # Wait for executors to finish tasks
+  
+  # File system cleanup
+  file_cleanup:
+    validate_files: false           # Validate files before exit
+    repair_corrupt_files: false     # Attempt to repair corrupt files
+    cleanup_temp_files: false       # Remove temporary files
+  
+  # Logging during shutdown
+  shutdown_logging:
+    level: "DEBUG"                  # Log level during shutdown
+    preserve_logs: true            # Keep log files after shutdown
+    final_statistics: true        # Log final performance statistics
+
+
+# =============================================================================
+# ARCHIVAL CONFIGURATION
+# =============================================================================
+archival:
+  enabled: false                    # Enable/disable archival system
+  archive_interval: 1200          # Run archival every hour (seconds)
+  group_by_hours: 1               # Group images by hour (1=hourly, 24=daily)
+  compression: "gzip"             # Compression type: gzip, bzip2, xz, or none
+  delete_after_archive: false     # Delete originals after archiving
+  min_age_minutes: 5              # Only archive files older than this
+  archive_directory: "/mnt/nvmeData/TritonCam/archives"
+  manifest_file: "/mnt/nvmeData/TritonCam/archive_manifest.json"
+  max_archive_size_mb: 1000       # Split archives larger than this
+  
+  # # Profile-specific overrides (optional)
+  # profile_overrides:
+  #   debug:
+  #     archive_interval: 300       # Archive every 5 minutes in debug mode
+  #     group_by_hours: 1           # Still hourly grouping
+  #     compression: "none"         # No compression for faster access
+  #   max_quality:
+  #     compression: "xz"           # Maximum compression for storage
+  #     group_by_hours: 24          # Daily archives for quality images
+
+# =============================================================================
+# MANTA REPUBLISHER CONFIGURATION
+# =============================================================================
+manta_republisher:
+  # Maps incoming UMANTA_<id> channels to semantic output channel names.
+  # Wildcard-subscribed at runtime — add/remove cameras here without touching code.
+  # Any channel not listed falls back to stripping the leading "U" (UMANTA_xyz → MANTA_xyz).
+  camera_mapping:
+    # triton56 (deployed vehicle)
+    "UMANTA_0625C2": "MANTA_LEFT"
+    "UMANTA_067ED4": "MANTA_CENTER"
+    "UMANTA_0625C3": "MANTA_RIGHT"
+    # dsbi-orin32 test bench (disjoint serials from the deployed vehicle, so these
+    # extra entries never collide — one config serves both. L/C/R is arbitrary.)
+    "UMANTA_05A427": "MANTA_LEFT"
+    "UMANTA_05D94F": "MANTA_CENTER"
+    "UMANTA_060719": "MANTA_RIGHT"
+
+  # Output image dimensions (pixels)
+  target_width: 1032
+  target_height: 772

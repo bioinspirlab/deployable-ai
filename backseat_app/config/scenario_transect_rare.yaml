@@ -1,0 +1,41 @@
+# Transect hockey-stop test: a RARE single-species detection event.
+#
+#   # bench / out of water (adds a simulated depth yo-yo):
+#   ./scripts/run_backseat_scenario.sh transect --sim-depth \
+#       --scenario backseat_app/config/scenario_transect_rare.yaml --once
+#
+#   # player only (watch the bus yourself):
+#   .venv/bin/python tools/sim_detection_scenario.py -c backseat_app/config/app_cfg.yaml \
+#       --strategy transect --scenario backseat_app/config/scenario_transect_rare.yaml --once
+#
+# TransectStrategy hockey-stops the instant the SUMMED target count exceeds
+# transect.detection_threshold (default 0) while yo-yoing. Unlike adaptive_yoyo
+# it does NOT smooth, so a single brief spike on ONE species triggers it:
+#   YOYO -> HOCKEY_STOP (hockey_stop_duration_sec=15, speed=-1, YoYo band
+#   collapses to the detection depth) -> TRANSECT (holds depth, circle rudder)
+#   -> resume YOYO after transect_timeout_no_detection_sec=60 with no further
+#   detections.
+#
+# Watch for it in the backseat log: "Target detected (N). Hockey-stopping",
+# then State: HOCKEY_STOP -> TRANSECT -> "resuming yoyo". On tethys_slate the
+# signature is _.speed_command (=-1 during hockey stop) and _.YoYoMinDepth ==
+# _.YoYoMaxDepth (band collapsed to the detection depth).
+#
+# The `quiet` step is long enough for the full sequence: hockey_stop (15s) +
+# transect timeout (60s) ~= 75s of no-detection after the spike before resume.
+- name: patrol
+  duration_s: 12
+  signal: 0
+  brief: "no target — patrolling (yo-yo)"
+  expected: "YOYO_DESCENDING/ASCENDING; no hockey stop"
+- name: rare_praya
+  duration_s: 4
+  counts:
+    Praya dubia: 3          # RARE: one species, low count, brief spike
+  brief: "RARE Praya dubia detection (count 3)"
+  expected: "count>0 -> 'Hockey-stopping'; State HOCKEY_STOP; _.speed_command=-1; band collapses to detection depth"
+- name: quiet
+  duration_s: 70
+  signal: 0
+  brief: "no further detections"
+  expected: "HOCKEY_STOP (15s) -> TRANSECT (circle) -> after 60s no-detection resume YOYO"

@@ -1,0 +1,46 @@
+[build-system]
+requires = [
+    "setuptools",
+    "setuptools-scm"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools_scm]
+# blank on purpose
+
+[tool.setuptools.packages.find]
+include = ["backseat_app*"]
+
+[tool.setuptools.package-data]
+"backseat_app.config" = ["*.yaml", "*.yml"]
+
+[project]
+name = "lrauv-backseat-triton"
+dynamic = ["version"]
+dependencies = [
+    "lcm",
+    "numpy",
+    "pyserial",
+    "setuptools",
+    # Python 3.8 fallback for importlib.resources.files() (added to stdlib in 3.9).
+    "importlib_resources; python_version < '3.9'",
+]
+
+[project.scripts]
+backseat_app = "backseat_app.main:main"
+virtual_sensor = "backseat_app.virtual_sensor.virtual_sensor_node:main"
+detection_node = "backseat_app.detection.detection_node:main"
+
+# ML stack for the real detection node only (detection_source: 'triton').
+# Install on the Jetson with: pip install '.[detection]'
+[project.optional-dependencies]
+detection = [
+    "opencv-python",
+    "ultralytics",
+]
+
+[dependency-groups]
+dev = [
+    "lap>=0.5.13",
+    "nbformat>=5.10.4",
+    "plotly>=6.8.0",
+]

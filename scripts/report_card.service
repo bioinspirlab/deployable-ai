@@ -1,0 +1,41 @@
+#############################################################################
+# Mission report card watcher (backseat_app/report_card_watcher.py).
+# Its own service: it only reads the dive CSVs (dive_logs/, dive.csv link) and
+# writes report_card/. A crash, a hang or a slow stop here does not affect the
+# backseat. Install: scripts/install_report_card_service.sh (see DEPLOY.md).
+#############################################################################
+[Unit]
+Description=Triton mission report card (reads the dive CSV, writes PNG + text)
+After=local-fs.target
+# No Before/After/Requires/BindsTo/PartOf/Wants on backseat_app in either
+# direction: systemd orders a stop before a start for ordered units, so an
+# ordering would let a slow stop here delay a backseat start. The backseat
+# closes the CSV before it calls shutdown; the watcher waits up to 3 s for the
+# CSV to stop growing before its FINAL card.
+
+[Service]
+WorkingDirectory=/home/dsbi/software/triton-deployable-ai
+User=dsbi
+Group=dsbi
+Type=simple
+Environment=MPLBACKEND=Agg
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/home/dsbi/software/triton-deployable-ai/.venv/bin/python -m backseat_app.report_card_watcher
+Restart=always
+RestartSec=10
+# Low priority and bounded resources: the worst case is its own CPU share and dir.
+# Under memory pressure the kernel kills this service first, not the backseat.
+Nice=19
+CPUQuota=50%
+IOSchedulingClass=idle
+MemoryHigh=384M
+MemoryMax=512M
+OOMScoreAdjust=1000
+# SIGTERM goes to the watcher only. It finishes or kills its render child and
+# writes one FINAL card inside a 25 s budget. systemd sends SIGKILL to the whole
+# group after 30 s. So a stop (and a shutdown) can take up to about 30 s longer.
+KillMode=mixed
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target
